@@ -160,12 +160,12 @@ function buildPrompt(route, body) {
   if (route === "strategy") {
     return {
       system: shared,
-      maxOutputTokens: 1200,
+      maxOutputTokens: 1500,
       user: [
         "任务：生成针对性面试策略卡。",
         "JSON schema:",
         '{"summary":"string","highlights":["string"],"preparationPoints":["string"],"focusRatio":[{"label":"string","value":number}],"openingQuestions":["string"],"mentorFit":"string","sourceNote":"string"}',
-        "要求：summary 不超过 120 字；highlights 3 条；preparationPoints 4 条，使用“重点准备建议”语气；openingQuestions 4 条，必须具体到科研/项目/基础课追问；sourceNote 不超过 40 字。",
+        "要求：summary 不超过 120 字；highlights 3 条；preparationPoints 4 条，使用“重点准备建议”语气；openingQuestions 4 条，必须具体到科研/项目/基础课追问；focusRatio 的每一项必须严格写成 {\"label\":\"...\",\"value\":数字}；sourceNote 不超过 40 字。",
         `输入：${JSON.stringify(compactInput)}`,
       ].join("\n"),
     };
@@ -469,10 +469,13 @@ function extractText(payload) {
 }
 
 function parseModelJson(text) {
+  const normalized = String(text || "")
+    .replace(/,\s*(\d+)\s*}/g, ',"value":$1}')
+    .replace(/,\s*(\d+)\s*,\s*{/g, ',"value":$1},{');
   try {
-    return JSON.parse(text);
+    return JSON.parse(normalized);
   } catch {
-    const match = text.match(/\{[\s\S]*\}/);
+    const match = normalized.match(/\{[\s\S]*\}/);
     if (match) {
       try {
         return JSON.parse(match[0]);
