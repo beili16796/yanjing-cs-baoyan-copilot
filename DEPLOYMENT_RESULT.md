@@ -1,6 +1,6 @@
 # 研镜公网部署结果
 
-部署时间：2026-05-24 20:28:10 +08:00  
+部署时间：2026-05-24 21:10:10 +08:00  
 服务器：腾讯云 Ubuntu 22.04  
 公网地址：http://152.136.100.178  
 项目目录：`/opt/yanjing-cs-baoyan`
@@ -17,6 +17,11 @@
   - `/opt/yanjing-cs-baoyan/DEPLOYED_INFO.txt`
   - `/opt/yanjing-cs-baoyan/REVIEWER_README.txt`
   - `/home/reviewer/README_REVIEW.txt`
+- 已配置 LLM 代理参数：
+  - Base URL：`https://ai.space.cx/v1`
+  - Model：`gpt-5.5`
+  - Response storage：disabled
+  - 当前未在服务器写入 API key，应用会自动使用本地兜底规则。
 
 ## 验证结果
 
@@ -34,6 +39,8 @@ http://152.136.100.178
 curl -I http://127.0.0.1
 curl -I http://152.136.100.178
 systemctl is-active nginx
+systemctl is-active yanjing-cs-baoyan
+curl http://127.0.0.1/api/health
 cat /opt/yanjing-cs-baoyan/DEPLOYED_INFO.txt
 ```
 
@@ -52,6 +59,7 @@ cat ~/README_REVIEW.txt
 cat /opt/yanjing-cs-baoyan/DEPLOYED_INFO.txt
 ls -la /opt/yanjing-cs-baoyan
 curl -I http://127.0.0.1
+curl http://127.0.0.1/api/health
 ```
 
 ## 实际部署方式说明
