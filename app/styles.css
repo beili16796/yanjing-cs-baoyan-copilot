@@ -10,7 +10,9 @@
   --amber: #b7791f;
   --danger: #b42318;
   --blue: #355c7d;
+  --rose: #9f4f5f;
   --shadow: 0 16px 48px rgba(28, 29, 32, 0.09);
+  --shadow-hover: 0 22px 60px rgba(28, 29, 32, 0.14);
   --radius: 8px;
 }
 
@@ -35,7 +37,8 @@ body {
     Arial,
     sans-serif;
   background:
-    linear-gradient(180deg, rgba(15, 118, 110, 0.08), transparent 320px),
+    radial-gradient(circle at top left, rgba(15, 118, 110, 0.12), transparent 320px),
+    linear-gradient(180deg, rgba(53, 92, 125, 0.08), transparent 340px),
     var(--bg);
 }
 
@@ -67,6 +70,11 @@ button:disabled {
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 20px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 10px 0;
+  backdrop-filter: blur(14px);
 }
 
 .engine-pill {
@@ -239,6 +247,17 @@ h4 {
   background: rgba(255, 255, 255, 0.86);
   box-shadow: var(--shadow);
   padding: 20px;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.panel:hover {
+  transform: translateY(-2px);
+  border-color: rgba(15, 118, 110, 0.22);
+  box-shadow: var(--shadow-hover);
 }
 
 .panel-heading {
@@ -288,6 +307,11 @@ h4 {
   text-align: left;
   color: var(--text);
   background: #fff;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .sample-strip button span {
@@ -298,8 +322,10 @@ h4 {
 
 .sample-strip button.active,
 .sample-strip button:hover {
+  transform: translateY(-1px);
   border-color: rgba(15, 118, 110, 0.45);
   background: rgba(15, 118, 110, 0.06);
+  box-shadow: 0 10px 24px rgba(15, 118, 110, 0.1);
 }
 
 .resume-box:focus,
@@ -401,12 +427,20 @@ output {
   border-radius: 6px;
   color: var(--muted);
   background: transparent;
+  transition:
+    transform 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .segmented button.selected {
   color: #fff;
   background: var(--accent);
   box-shadow: 0 8px 18px rgba(15, 118, 110, 0.22);
+}
+
+.segmented button:hover {
+  transform: translateY(-1px);
 }
 
 .primary-action,
@@ -417,15 +451,22 @@ output {
   border-radius: 8px;
   padding: 0 15px;
   font-weight: 800;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease;
 }
 
 .primary-action {
   color: #fff;
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent), var(--blue));
+  box-shadow: 0 12px 26px rgba(15, 118, 110, 0.2);
 }
 
 .primary-action:hover {
-  background: var(--accent-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 32px rgba(15, 118, 110, 0.26);
 }
 
 .secondary-action,
@@ -437,6 +478,7 @@ output {
 
 .secondary-action:hover,
 .icon-button:hover {
+  transform: translateY(-1px);
   border-color: #b7b2a6;
   background: #f9f8f4;
 }
@@ -445,7 +487,7 @@ output {
   display: grid;
   gap: 8px;
   background:
-    linear-gradient(135deg, rgba(15, 118, 110, 0.12), rgba(53, 92, 125, 0.08)),
+    linear-gradient(135deg, rgba(15, 118, 110, 0.14), rgba(53, 92, 125, 0.08) 58%, rgba(159, 79, 95, 0.08)),
     #fff;
 }
 
@@ -476,6 +518,24 @@ output {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 8px;
+}
+
+.stage-banner {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid rgba(15, 118, 110, 0.18);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background:
+    linear-gradient(135deg, rgba(15, 118, 110, 0.1), rgba(53, 92, 125, 0.06)),
+    #fff;
+  box-shadow: var(--shadow);
+}
+
+.stage-banner p {
+  margin: 4px 0 0;
+  color: var(--muted);
 }
 
 .clean-list {
@@ -571,6 +631,7 @@ output {
   padding: 18px;
   background: rgba(255, 255, 255, 0.8);
   box-shadow: var(--shadow);
+  background-image: linear-gradient(180deg, rgba(15, 118, 110, 0.03), transparent 180px);
 }
 
 .message {
@@ -613,6 +674,7 @@ output {
   border-radius: 8px;
   padding: 13px 14px;
   background: #fff;
+  box-shadow: 0 8px 22px rgba(28, 29, 32, 0.06);
 }
 
 .message-head {
@@ -722,7 +784,7 @@ pre {
 
 .report-summary {
   background:
-    linear-gradient(135deg, rgba(183, 121, 31, 0.12), rgba(15, 118, 110, 0.08)),
+    linear-gradient(135deg, rgba(183, 121, 31, 0.12), rgba(15, 118, 110, 0.08), rgba(53, 92, 125, 0.08)),
     #fff;
 }
 

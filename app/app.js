@@ -775,6 +775,7 @@
     return `
       ${renderHeader("strategy")}
       <main class="layout strategy-layout">
+        ${state.isAnalyzing ? renderStageBanner() : ""}
         <section class="panel hero-panel">
           <p class="eyebrow">Strategy Brief</p>
           <h2>${escapeHtml(data.modes[state.config.mode].label)} · ${escapeHtml(state.config.mentorDirection || "未填写方向")}</h2>
@@ -905,11 +906,24 @@
     `;
   }
 
+  function renderStageBanner() {
+    return `
+      <section class="stage-banner">
+        <div class="typing-dots"><i></i><i></i><i></i></div>
+        <div>
+          <strong>${escapeHtml(state.analysisStage || "正在分析")}</strong>
+          <p>${state.engineStatus === "llm" ? "LLM 正在结合上下文生成更针对性的结果。" : "正在尝试调用 LLM；若不可用将自动使用本地兜底规则。"}</p>
+        </div>
+      </section>
+    `;
+  }
+
   function renderReport() {
     const report = state.report || generateReport();
     return `
       ${renderHeader("report")}
       <main class="layout report-layout">
+        ${state.isAnalyzing ? renderStageBanner() : ""}
         <section class="panel report-summary">
           <p class="eyebrow">Review Report</p>
           <h2>面试复盘报告</h2>
