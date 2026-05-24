@@ -418,26 +418,31 @@
         label: "专业基础",
         score: clampScore(62 + strategy.signals.foundation * 4 + evidenceCount * 2 - vagueCount),
         reason: "根据基础课关键词、回答中的定义与复杂度意识估计。",
+        evidence: [`基础课信号 ${strategy.signals.foundation}`, `证据词 ${evidenceCount}`, `空泛词 ${vagueCount}`],
       },
       {
         label: "科研深度",
         score: clampScore(58 + strategy.signals.research * 5 + evidenceCount * 3 - vagueCount * 2),
         reason: "重点看是否能讲清 motivation、method、baseline 与 ablation。",
+        evidence: [`科研信号 ${strategy.signals.research}`, `实验/指标表达 ${evidenceCount}`, `泛化表述 ${vagueCount}`],
       },
       {
         label: "逻辑表达",
         score: clampScore(60 + lengthScore + evidenceCount * 2 - vagueCount * 2),
         reason: "结构化表达越强，分数越高；空泛词会明显扣分。",
+        evidence: [`回答充分度 ${lengthScore}`, `证据链 ${evidenceCount}`, `空泛表述 ${vagueCount}`],
       },
       {
         label: "方向匹配",
         score: clampScore(64 + strategy.signals.aiDirection * 5 + (state.config.mentorDirection ? 6 : 0)),
         reason: "根据目标方向与简历信号的重合程度估计。",
+        evidence: [`AI/方向关键词 ${strategy.signals.aiDirection}`, `目标方向：${state.config.mentorDirection || "未填写"}`],
       },
       {
         label: "抗压应变",
         score: clampScore(62 + pairs.length * 3 - Math.max(0, vagueCount - evidenceCount) * 2),
         reason: "连续追问中能补充机制、证据和边界条件则更稳。",
+        evidence: [`完成轮次 ${pairs.length}`, `证据词 ${evidenceCount}`, `空泛词 ${vagueCount}`],
       },
     ];
 
@@ -923,6 +928,7 @@
         <section class="panel">
           <p class="eyebrow">Scores</p>
           <h3>五维评分</h3>
+          ${renderRadar(report.scores)}
           <div class="score-grid">
             ${report.scores
               .map(
@@ -934,6 +940,7 @@
                     <div>
                       <strong>${escapeHtml(score.label)}</strong>
                       <p>${escapeHtml(score.reason)}</p>
+                      ${renderEvidence(score.evidence)}
                     </div>
                   </div>
                 `,
@@ -971,6 +978,68 @@
           ${renderList(report.nextPlan)}
         </section>
       </main>
+    `;
+  }
+
+  function renderEvidence(evidence) {
+    if (!Array.isArray(evidence) || !evidence.length) return "";
+    return `<ul class="evidence-list">${evidence.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+  }
+
+  function renderRadar(scores) {
+    const size = 280;
+    const center = size / 2;
+    const radius = 98;
+    const axis = scores.slice(0, 5);
+    const points = axis.map((score, index) => {
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / axis.length;
+      const value = Math.max(0, Math.min(100, Number(score.score))) / 100;
+      return {
+        label: score.label,
+        score: score.score,
+        x: center + Math.cos(angle) * radius * value,
+        y: center + Math.sin(angle) * radius * value,
+        ax: center + Math.cos(angle) * radius,
+        ay: center + Math.sin(angle) * radius,
+        lx: center + Math.cos(angle) * (radius + 34),
+        ly: center + Math.sin(angle) * (radius + 34),
+      };
+    });
+    const polygon = points.map((p) => `${p.x},${p.y}`).join(" ");
+    const rings = [0.25, 0.5, 0.75, 1]
+      .map((ratio) => {
+        const ringPoints = axis
+          .map((_, index) => {
+            const angle = -Math.PI / 2 + (index * Math.PI * 2) / axis.length;
+            return `${center + Math.cos(angle) * radius * ratio},${center + Math.sin(angle) * radius * ratio}`;
+          })
+          .join(" ");
+        return `<polygon points="${ringPoints}" class="radar-ring"></polygon>`;
+      })
+      .join("");
+
+    return `
+      <div class="radar-wrap">
+        <svg viewBox="0 0 ${size} ${size}" role="img" aria-label="五维评分雷达图">
+          ${rings}
+          ${points.map((p) => `<line x1="${center}" y1="${center}" x2="${p.ax}" y2="${p.ay}" class="radar-axis"></line>`).join("")}
+          <polygon points="${polygon}" class="radar-area"></polygon>
+          ${points.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="4" class="radar-dot"></circle>`).join("")}
+          ${points
+            .map(
+              (p) => `
+                <text x="${p.lx}" y="${p.ly}" text-anchor="middle" dominant-baseline="middle" class="radar-label">
+                  ${escapeHtml(p.label)}
+                </text>
+              `,
+            )
+            .join("")}
+        </svg>
+        <div class="radar-copy">
+          <strong>评分依据</strong>
+          <p>本地兜底评分会结合简历信号、回答长度、证据词、空泛词和追问轮次；LLM 模式下会优先采用模型给出的导师视角评分，并保留每项依据。</p>
+        </div>
+      </div>
     `;
   }
 

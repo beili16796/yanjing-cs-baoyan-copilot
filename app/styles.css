@@ -732,6 +732,56 @@ pre {
   gap: 12px;
 }
 
+.radar-wrap {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  background: #fbfcfd;
+}
+
+.radar-wrap svg {
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 1;
+}
+
+.radar-ring {
+  fill: none;
+  stroke: #d8d3c8;
+  stroke-width: 1;
+}
+
+.radar-axis {
+  stroke: #e2ded4;
+  stroke-width: 1;
+}
+
+.radar-area {
+  fill: rgba(15, 118, 110, 0.22);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.radar-dot {
+  fill: var(--accent-dark);
+}
+
+.radar-label {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.radar-copy p {
+  margin-bottom: 0;
+  line-height: 1.7;
+}
+
 .score-card {
   display: grid;
   gap: 12px;
@@ -740,6 +790,16 @@ pre {
   border-radius: 8px;
   padding: 14px;
   background: var(--panel-strong);
+}
+
+.evidence-list {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .score-ring {
@@ -808,6 +868,7 @@ small {
   .two-col,
   .grid.three,
   .sample-strip,
+  .radar-wrap,
   .score-grid {
     grid-template-columns: 1fr;
   }
