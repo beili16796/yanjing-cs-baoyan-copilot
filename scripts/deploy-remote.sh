@@ -37,8 +37,8 @@ sudo chown -R ubuntu:ubuntu "$APP_DIR"
   printf 'Nginx config: %s\n' "$NGINX_DEFAULT"
   printf 'Systemd service: %s\n' "$SERVICE_FILE"
   printf 'LLM base URL: %s\n' "https://ai.space.cx/v1"
-  printf 'LLM model: %s\n' "gpt-5.5"
-  printf 'API key configured: %s\n' "$([ -f /etc/yanjing-cs-baoyan.env ] && grep -q 'YANJING_API_KEY=' /etc/yanjing-cs-baoyan.env && echo yes || echo no)"
+  printf 'LLM model: %s\n' "gpt-5.4"
+  printf 'API key configured: %s\n' "$(sudo sh -c "test -f /etc/yanjing-cs-baoyan.env && grep -q 'YANJING_API_KEY=' /etc/yanjing-cs-baoyan.env" && echo yes || echo no)"
   printf 'Public URL: http://152.136.100.178\n'
 } | sudo tee "$APP_DIR/DEPLOYED_INFO.txt" >/dev/null
 

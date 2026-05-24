@@ -21,7 +21,7 @@
   - Base URL：`https://ai.space.cx/v1`
   - Model：`gpt-5.4`
   - Response storage：disabled
-  - 当前未在服务器写入 API key，应用会自动使用本地兜底规则。
+  - 当前服务器已写入 API key，`/api/health` 显示 `hasKey:true`。
 
 ## 验证结果
 
@@ -32,6 +32,13 @@ http://152.136.100.178
 ```
 
 返回页面包含“研镜”，静态资源 `/app.js` 可访问。
+
+2026-05-24 21:32 左右完成线上 LLM 闭环实测：
+
+- `/api/health` 返回 `model:gpt-5.4`、`hasKey:true`、`storage:disabled`。
+- `/api/strategy` 成功返回针对清华计算机系 / 交叉信息院、多模态方向的策略分析。
+- `/api/interview` 成功基于一条空泛回答生成连续追问。
+- `/api/report` 成功生成导师视角复盘总结、评分与改进建议。
 
 服务器验证命令：
 
