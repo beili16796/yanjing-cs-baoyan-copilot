@@ -1,4 +1,5 @@
 const http = require("http");
+const https = require("https");
 const fs = require("fs");
 const path = require("path");
 
@@ -126,7 +127,7 @@ function readJson(request) {
     let raw = "";
     request.on("data", (chunk) => {
       raw += chunk;
-      if (raw.length > 1_500_000) {
+      if (raw.length > 1500000) {
         reject(new Error("request_too_large"));
         request.destroy();
       }
@@ -202,27 +203,27 @@ async function callModel(apiKey, prompt) {
     max_output_tokens: 2200,
   };
 
-  const response = await fetch(`${apiBaseUrl}/responses`, {
+  const response = await requestJson(`${apiBaseUrl}/responses`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(responsePayload),
+    body: responsePayload,
   });
 
   if (response.ok) {
-    return extractText(await response.json());
+    return extractText(response.json);
   }
 
-  const responsesError = await response.text();
-  const chatResponse = await fetch(`${apiBaseUrl}/chat/completions`, {
+  const responsesError = response.text;
+  const chatResponse = await requestJson(`${apiBaseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
+    body: {
       model: apiModel,
       messages: [
         { role: "system", content: prompt.system },
@@ -230,15 +231,58 @@ async function callModel(apiKey, prompt) {
       ],
       temperature: 0.4,
       max_tokens: 2200,
-    }),
+    },
   });
 
   if (!chatResponse.ok) {
-    const chatError = await chatResponse.text();
+    const chatError = chatResponse.text;
     throw new Error(`llm_request_failed responses=${response.status}:${responsesError} chat=${chatResponse.status}:${chatError}`);
   }
 
-  return extractText(await chatResponse.json());
+  return extractText(chatResponse.json);
+}
+
+function requestJson(targetUrl, options) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(targetUrl);
+    const transport = url.protocol === "http:" ? http : https;
+    const body = JSON.stringify(options.body || {});
+    const request = transport.request(
+      {
+        method: options.method || "GET",
+        hostname: url.hostname,
+        port: url.port || (url.protocol === "http:" ? 80 : 443),
+        path: `${url.pathname}${url.search}`,
+        headers: Object.assign({}, options.headers, {
+          "Content-Length": Buffer.byteLength(body),
+        }),
+      },
+      (response) => {
+        let text = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          text += chunk;
+        });
+        response.on("end", () => {
+          let json = null;
+          try {
+            json = text ? JSON.parse(text) : null;
+          } catch {
+            json = null;
+          }
+          resolve({
+            ok: response.statusCode >= 200 && response.statusCode < 300,
+            status: response.statusCode,
+            text,
+            json,
+          });
+        });
+      },
+    );
+    request.on("error", reject);
+    request.write(body);
+    request.end();
+  });
 }
 
 function extractText(payload) {
@@ -255,7 +299,12 @@ function extractText(payload) {
     }
     if (parts.length) return parts.join("\n");
   }
-  const choice = payload.choices?.[0]?.message?.content;
+  const choice =
+    payload &&
+    payload.choices &&
+    payload.choices[0] &&
+    payload.choices[0].message &&
+    payload.choices[0].message.content;
   if (typeof choice === "string") return choice;
   return JSON.stringify(payload);
 }
