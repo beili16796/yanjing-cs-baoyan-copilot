@@ -45,7 +45,7 @@ YANJING_API_KEY=你的令牌
 YANJING_API_BASE_URL=https://ai.space.cx/v1
 YANJING_MODEL=gpt-5.4
 YANJING_REASONING_EFFORT=medium
-YANJING_API_TIMEOUT_MS=30000
+YANJING_API_TIMEOUT_MS=45000
 ```
 
 后端会优先调用 `/v1/responses`，并设置 `store: false`，失败时回退到兼容的 `/v1/chat/completions`。为保证 Demo 响应速度，服务端会把前端状态压缩为必要的目标配置、策略摘要、最近几轮问答和本地评分底稿，再发送给模型。

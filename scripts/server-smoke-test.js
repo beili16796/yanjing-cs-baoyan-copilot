@@ -25,7 +25,13 @@ async function main() {
 
   const health = await fetch(`${baseUrl}/api/health`);
   const healthJson = await health.json();
-  if (health.status !== 200 || !healthJson.ok || healthJson.model !== "gpt-5.4" || healthJson.reasoningEffort !== "medium") {
+  if (
+    health.status !== 200 ||
+    !healthJson.ok ||
+    healthJson.model !== "gpt-5.4" ||
+    healthJson.reasoningEffort !== "medium" ||
+    healthJson.timeoutMs !== 45000
+  ) {
     throw new Error(`Unexpected api health response: ${health.status}`);
   }
 

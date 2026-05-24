@@ -8,7 +8,7 @@ const port = Number(process.env.PORT || 4173);
 const apiBaseUrl = (process.env.YANJING_API_BASE_URL || "https://ai.space.cx/v1").replace(/\/$/, "");
 const apiModel = process.env.YANJING_MODEL || "gpt-5.4";
 const reasoningEffort = process.env.YANJING_REASONING_EFFORT || "medium";
-const apiTimeoutMs = Number(process.env.YANJING_API_TIMEOUT_MS || 30000);
+const apiTimeoutMs = Number(process.env.YANJING_API_TIMEOUT_MS || 45000);
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
@@ -105,7 +105,21 @@ async function handleApi(request, response, url) {
     return;
   }
 
-  const modelText = await callModel(apiKey, prompt);
+  let modelText = "";
+  try {
+    modelText = await callModel(apiKey, prompt);
+  } catch (error) {
+    sendJson(response, 200, {
+      ok: false,
+      route,
+      model: apiModel,
+      baseUrl: apiBaseUrl,
+      reasoningEffort,
+      error: error.message || "llm_request_failed",
+      message: "LLM 本次响应超时或失败，已由前端本地规则兜底。",
+    });
+    return;
+  }
   const parsed = parseModelJson(modelText);
   sendJson(response, 200, {
     ok: true,
@@ -188,12 +202,12 @@ function buildPrompt(route, body) {
   if (route === "report") {
     return {
       system: shared,
-      maxOutputTokens: 1700,
+      maxOutputTokens: 1300,
       user: [
         "任务：生成导师视角复盘报告。",
         "JSON schema:",
         '{"summary":"string","scores":[{"label":"string","score":number,"reason":"string","evidence":["string"]}],"questionReviews":[{"index":number,"question":"string","studentAnswer":"string","issue":"string","refinedAnswer":"string","nextAction":"string"}],"nextPlan":["string"],"sourceNote":"string"}',
-        "要求：summary 不超过 150 字；scores 保持 5 个维度并说明依据；questionReviews 最多 6 条且每条可执行；nextPlan 4 条；不要泄露或推断真实个人身份。",
+        "要求：summary 不超过 100 字；scores 保持 5 个维度，每项 reason 不超过 35 字、evidence 最多 2 条；questionReviews 最多 3 条且每条可执行；nextPlan 3 条；不要泄露或推断真实个人身份。",
         `输入：${JSON.stringify(compactInput)}`,
       ].join("\n"),
     };
@@ -230,7 +244,7 @@ function compactRouteInput(route, body) {
     return {
       config: compactConfig(safeBody.config, 900),
       strategy: compactStrategy(safeBody.strategy),
-      qaPairs: compactQuestionPairs(safeBody.messages),
+      qaPairs: compactQuestionPairs(safeBody.messages).slice(-4),
       localReport: compactLocalReport(safeBody.localReport),
     };
   }
