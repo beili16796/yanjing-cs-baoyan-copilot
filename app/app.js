@@ -101,6 +101,13 @@
     state.engineMessage = message || `${state.engineModel || "LLM"} 已连接`;
   }
 
+  function setLlmConnected(model) {
+    state.engineStatus = "llm";
+    state.engineOnline = true;
+    if (model) state.engineModel = model;
+    state.engineMessage = `${state.engineModel || "LLM"} 已连接`;
+  }
+
   function setRouteFallback(message) {
     if (state.engineOnline || state.engineStatus === "llm") {
       state.engineStatus = "llm";
@@ -412,8 +419,7 @@
       fallbackQuestion: fallback,
     });
     if (result.ok && result.data?.question) {
-      state.engineModel = result.model || state.engineModel;
-      setLlmSuccess(`${result.model || "LLM"} 追问已生成`);
+      setLlmConnected(result.model || state.engineModel);
       return result.data.question;
     }
     setRouteFallback(result.message || "本轮使用本地追问规则");
@@ -659,6 +665,28 @@
     }
 
     bindEvents();
+    observeScoreCards();
+  }
+
+  function observeScoreCards() {
+    const scoreGrid = document.querySelector(".score-grid");
+    if (!scoreGrid) return;
+    if (!("IntersectionObserver" in window)) {
+      scoreGrid.classList.add("in-view");
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in-view");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.32 },
+    );
+    observer.observe(scoreGrid);
   }
 
   function renderCover() {
@@ -911,8 +939,8 @@
   function renderInterview() {
     return `
       ${renderHeader("interview")}
-      <main class="interview-shell page-flow">
-        <section class="interview-meta reveal" style="--delay: 0ms">
+      <main class="interview-shell">
+        <section class="interview-meta">
           <div>
             <p class="eyebrow">Live Interview</p>
             <h2>${escapeHtml(data.modes[state.config.mode].label)}</h2>
@@ -924,12 +952,12 @@
           </div>
         </section>
 
-        <section class="chat-feed reveal" style="--delay: 90ms" aria-live="polite">
+        <section class="chat-feed" aria-live="polite">
           ${state.messages.map(renderMessage).join("")}
           ${state.isAnalyzing ? renderThinkingMessage() : ""}
         </section>
 
-        <form class="answer-box reveal" style="--delay: 180ms" data-form="answer">
+        <form class="answer-box" data-form="answer">
           <textarea id="answerInput" placeholder="输入你的回答。建议包含定义、机制、证据或边界条件。"></textarea>
           <div class="answer-actions">
             <button type="button" class="secondary-action" data-action="finish-interview">结束并生成复盘</button>
@@ -1011,8 +1039,8 @@
           <div class="score-grid">
             ${report.scores
               .map(
-                (score) => `
-                  <div class="score-card">
+                (score, index) => `
+                  <div class="score-card" style="--card-index:${index}">
                     <div class="score-ring" style="--score:${score.score}">
                       <span>${score.score}</span>
                     </div>
@@ -1103,7 +1131,7 @@
           ${rings}
           ${points.map((p) => `<line x1="${center}" y1="${center}" x2="${p.ax}" y2="${p.ay}" class="radar-axis"></line>`).join("")}
           <polygon points="${polygon}" class="radar-area"></polygon>
-          ${points.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="4" class="radar-dot"></circle>`).join("")}
+          ${points.map((p) => `<circle cx="${center}" cy="${center}" r="4" class="radar-dot" style="--tx:${p.x - center}px; --ty:${p.y - center}px"></circle>`).join("")}
           ${points
             .map(
               (p) => `
