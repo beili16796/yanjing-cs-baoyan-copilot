@@ -11,11 +11,12 @@
       view: "onboarding",
       config: {
         resumeText: "",
-        targetSchool: "",
+        targetSchool: data.targetPresets[0]?.label || "",
         mentorDirection: data.directionPresets[0],
         mode: "weak_com",
         durationMinutes: 8,
       },
+      sampleIndex: 0,
       strategy: null,
       messages: [],
       currentQuestion: "",
@@ -157,6 +158,7 @@
 
     return {
       highlights: unique(highlights).slice(0, 5),
+      preparationPoints: unique(risks).slice(0, 6),
       risks: unique(risks).slice(0, 6),
       focusRatio: getFocusRatio(mode, signals),
       openingQuestions: unique(openingQuestions).slice(0, 5),
@@ -523,12 +525,13 @@
               <p class="eyebrow">Step 1</p>
               <h2>脱敏简历输入</h2>
             </div>
-            <button class="icon-button" title="载入虚构样例简历" data-action="load-sample">样例</button>
+            <button class="icon-button" title="切换虚构样例简历" data-action="load-sample">换样例</button>
           </div>
+          ${renderSampleStrip()}
           <textarea id="resumeText" class="resume-box" placeholder="请粘贴脱敏后的简历文本。不要输入真实姓名、手机号、邮箱、身份证号或未公开论文细节。">${escapeHtml(config.resumeText)}</textarea>
           <div class="privacy-note">
             <strong>隐私提示</strong>
-            <span>当前 MVP 不上传数据库，演示建议只使用虚构或脱敏简历。</span>
+            <span>系统会在本地检查常见联系方式格式。若出现提醒，请先替换为“同学 A / 某高校 / 某论文方向”。</span>
           </div>
           <div class="lint-row" id="privacyLint"></div>
         </section>
@@ -554,15 +557,20 @@
 
           <label class="field">
             <span>目标院校 / 学院</span>
-            <input id="targetSchool" value="${escapeHtml(config.targetSchool)}" placeholder="如：某高校计算机学院" />
+            <select id="targetSchool">
+              ${data.targetPresets
+                .map((item) => `<option value="${escapeHtml(item.label)}" ${config.targetSchool === item.label ? "selected" : ""}>${escapeHtml(item.label)}</option>`)
+                .join("")}
+            </select>
           </label>
 
           <label class="field">
             <span>导师方向</span>
-            <input id="mentorDirection" list="directionPresets" value="${escapeHtml(config.mentorDirection)}" placeholder="如：多模态学习 / 机器学习" />
-            <datalist id="directionPresets">
-              ${data.directionPresets.map((item) => `<option value="${escapeHtml(item)}"></option>`).join("")}
-            </datalist>
+            <select id="mentorDirection">
+              ${getDirectionOptions(config.targetSchool)
+                .map((item) => `<option value="${escapeHtml(item)}" ${config.mentorDirection === item ? "selected" : ""}>${escapeHtml(item)}</option>`)
+                .join("")}
+            </select>
           </label>
 
           <label class="field">
@@ -576,6 +584,29 @@
         </aside>
       </main>
     `;
+  }
+
+  function renderSampleStrip() {
+    const active = state.sampleIndex || 0;
+    return `
+      <div class="sample-strip" aria-label="样例简历">
+        ${data.sampleResumes
+          .map(
+            (sample, index) => `
+              <button class="${active === index ? "active" : ""}" data-sample-index="${index}" title="${escapeHtml(sample.summary)}">
+                <strong>${escapeHtml(sample.label)}</strong>
+                <span>${escapeHtml(sample.summary)}</span>
+              </button>
+            `,
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  function getDirectionOptions(targetSchool) {
+    const preset = data.targetPresets.find((item) => item.label === targetSchool);
+    return unique([...(preset?.directions || []), ...data.directionPresets]);
   }
 
   function renderStrategy() {
@@ -600,9 +631,9 @@
             ${renderList(strategy.highlights)}
           </article>
           <article class="panel risk">
-            <p class="eyebrow">Risk</p>
-            <h3>高风险追问点</h3>
-            ${renderList(strategy.risks)}
+            <p class="eyebrow">Focus</p>
+            <h3>重点准备建议</h3>
+            ${renderList(strategy.preparationPoints || strategy.risks)}
           </article>
           <article class="panel">
             <p class="eyebrow">Questions</p>
@@ -813,6 +844,24 @@
     };
   }
 
+  function loadSample(index) {
+    const safeIndex = Number.isFinite(index) ? index : 0;
+    const sample = data.sampleResumes[((safeIndex % data.sampleResumes.length) + data.sampleResumes.length) % data.sampleResumes.length];
+    state.sampleIndex = data.sampleResumes.indexOf(sample);
+    state.config = {
+      ...state.config,
+      resumeText: sample.text,
+      targetSchool: sample.targetSchool,
+      mentorDirection: sample.mentorDirection,
+      mode: sample.mode,
+    };
+    state.strategy = null;
+    state.messages = [];
+    state.report = null;
+    saveState();
+    render();
+  }
+
   function lintPrivacy() {
     const text = document.getElementById("resumeText")?.value || "";
     const lint = document.getElementById("privacyLint");
@@ -822,8 +871,8 @@
     if (/1[3-9]\d{9}/.test(text)) warnings.push("检测到手机号");
     if (/\d{17}[\dXx]/.test(text)) warnings.push("检测到疑似身份证号");
     lint.innerHTML = warnings.length
-      ? `<span class="warn">请先脱敏：${warnings.join("、")}</span>`
-      : `<span class="ok">未检测到常见联系方式格式</span>`;
+      ? `<span class="warn">脱敏建议：${warnings.join("、")}。提交和 Demo 前请删除或替换。</span>`
+      : `<span class="ok">脱敏检查通过：未发现手机号、邮箱、身份证号等常见联系方式格式。</span>`;
   }
 
   function bindEvents() {
@@ -841,6 +890,24 @@
         render();
       });
     });
+
+    document.querySelectorAll("[data-sample-index]").forEach((button) => {
+      button.addEventListener("click", () => {
+        loadSample(Number(button.getAttribute("data-sample-index")));
+      });
+    });
+
+    const targetSchool = document.getElementById("targetSchool");
+    if (targetSchool) {
+      targetSchool.addEventListener("change", () => {
+        const preset = data.targetPresets.find((item) => item.label === targetSchool.value);
+        state.config.targetSchool = targetSchool.value;
+        if (preset?.directions?.length) state.config.mentorDirection = preset.directions[0];
+        if (preset?.modeHint) state.config.mode = preset.modeHint;
+        saveState();
+        render();
+      });
+    }
 
     const duration = document.getElementById("durationMinutes");
     if (duration) {
@@ -872,9 +939,7 @@
 
   function handleAction(action) {
     if (action === "load-sample") {
-      state.config.resumeText = data.sampleResume;
-      saveState();
-      render();
+      loadSample(((state.sampleIndex || 0) + 1) % data.sampleResumes.length);
       return;
     }
 

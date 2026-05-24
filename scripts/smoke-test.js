@@ -83,8 +83,8 @@ if (!api) {
 }
 
 const config = {
-  resumeText: context.window.YANJING_DATA.sampleResume,
-  targetSchool: "某高校计算机学院",
+  resumeText: context.window.YANJING_DATA.sampleResumes[0].text,
+  targetSchool: context.window.YANJING_DATA.sampleResumes[0].targetSchool,
   mentorDirection: "多模态学习 / 机器学习",
   mode: "weak_com",
   durationMinutes: 8,

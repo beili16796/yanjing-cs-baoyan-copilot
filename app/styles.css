@@ -41,6 +41,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -233,8 +234,40 @@ h4 {
   outline: none;
 }
 
+.sample-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sample-strip button {
+  display: grid;
+  gap: 5px;
+  min-height: 78px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: left;
+  color: var(--text);
+  background: #fff;
+}
+
+.sample-strip button span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sample-strip button.active,
+.sample-strip button:hover {
+  border-color: rgba(15, 118, 110, 0.45);
+  background: rgba(15, 118, 110, 0.06);
+}
+
 .resume-box:focus,
 input:focus,
+select:focus,
 textarea:focus {
   border-color: rgba(15, 118, 110, 0.66);
   box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
@@ -278,7 +311,8 @@ textarea:focus {
   font-weight: 700;
 }
 
-input {
+input,
+select {
   width: 100%;
   min-height: 42px;
   border: 1px solid var(--line);
@@ -287,6 +321,21 @@ input {
   color: var(--text);
   background: #fff;
   outline: none;
+}
+
+select {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) 18px,
+    calc(100% - 13px) 18px;
+  background-size:
+    5px 5px,
+    5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 34px;
 }
 
 input[type="range"] {
@@ -658,6 +707,7 @@ small {
 
   .two-col,
   .grid.three,
+  .sample-strip,
   .score-grid {
     grid-template-columns: 1fr;
   }

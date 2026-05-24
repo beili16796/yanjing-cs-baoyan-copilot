@@ -1,5 +1,13 @@
 window.YANJING_DATA = {
-  sampleResume: `同学 A｜计算机科学与技术｜某双一流高校
+  sampleResumes: [
+    {
+      id: "ai_research",
+      label: "AI 科研型",
+      mode: "weak_com",
+      targetSchool: "清华大学计算机系 / 交叉信息院",
+      mentorDirection: "机器学习 / 多模态学习",
+      summary: "有多模态科研和课程成绩，适合展示导师面深挖。",
+      text: `同学 A｜计算机科学与技术｜某双一流高校
 
 目标方向：机器学习、多模态学习、可信 AI
 
@@ -19,6 +27,62 @@ window.YANJING_DATA = {
 自我评价：
 - 希望申请 AI 方向实验室，长期目标是做多模态学习和可信机器学习研究
 - 当前担心科研动机和实验细节讲得不够深入，也担心操作系统和计网基础被追问`,
+    },
+    {
+      id: "foundation_strong",
+      label: "强 COM 基础型",
+      mode: "strong_com",
+      targetSchool: "南京大学计算机科学与技术系",
+      mentorDirection: "算法 / 系统基础",
+      summary: "成绩和竞赛较强，但科研素材较少，适合基础面压力测试。",
+      text: `同学 B｜软件工程｜某 985 高校
+
+目标方向：算法工程、系统方向、数据库
+
+成绩与课程：
+- GPA 排名前 3%，连续两年获得校级一等奖学金
+- 核心课程：数据结构 97，算法设计 95，操作系统 94，计算机网络 92，数据库 96，编译原理 90
+
+竞赛与基础：
+- ACM 校队成员，区域赛铜奖，熟悉图论、动态规划、字符串算法
+- 数学建模省级一等奖，负责模型构建与代码实现
+
+项目经历：
+- 自实现一个简化版 KV 存储引擎，包含 WAL、MemTable、SSTable 和 Compaction
+- 数据库课程项目中实现 B+ 树索引和简单查询优化
+
+自我评价：
+- 基础课和算法较扎实，但科研论文阅读较少
+- 担心老师从项目切到 OS、数据库底层机制时回答不够系统`,
+    },
+    {
+      id: "engineering_project",
+      label: "工程项目型",
+      mode: "mixed",
+      targetSchool: "浙江大学计算机学院",
+      mentorDirection: "大模型应用 / 推荐系统",
+      summary: "工程和实习项目突出，适合混合面验证项目真实性。",
+      text: `同学 C｜人工智能｜某双一流高校
+
+目标方向：大模型应用、推荐系统、智能软件工程
+
+成绩与课程：
+- GPA 排名前 12%，机器学习 92，深度学习 91，数据库 90，计算机网络 88
+- 自学 LLM Agent、RAG、向量数据库和推荐系统召回排序流程
+
+工程经历：
+- 大模型问答项目：负责文档解析、向量检索、rerank、提示词编排和前端交互
+- 推荐系统课程项目：实现双塔召回、DIN 排序和规则重排，对比 Recall@K、NDCG 等指标
+- 熟悉 Python、TypeScript、React、FastAPI、PostgreSQL 和 Docker
+
+实习与实践：
+- 参与企业内部知识库原型，关注接口稳定性、缓存、权限和日志观测
+- GitHub 上维护过一个小型开源工具，累计 100+ stars
+
+自我评价：
+- 工程落地能力较强，但担心基础课和研究问题抽象能力被追问`,
+    },
+  ],
 
   modes: {
     strong_com: {
@@ -45,6 +109,36 @@ window.YANJING_DATA = {
     "系统 / 数据库 / 分布式",
     "算法 / 理论计算机",
     "网络安全 / 隐私计算",
+    "推荐系统 / 数据挖掘",
+    "智能软件工程 / Agent",
+  ],
+
+  targetPresets: [
+    {
+      label: "清华大学计算机系 / 交叉信息院",
+      modeHint: "mixed",
+      directions: ["机器学习 / 多模态学习", "自然语言处理 / 大模型", "系统 / 数据库 / 分布式"],
+    },
+    {
+      label: "北京大学计算机学院 / 智能学院",
+      modeHint: "mixed",
+      directions: ["自然语言处理 / 大模型", "计算机视觉 / 具身智能", "算法 / 理论计算机"],
+    },
+    {
+      label: "上海交通大学计算机系",
+      modeHint: "weak_com",
+      directions: ["机器学习 / 多模态学习", "推荐系统 / 数据挖掘", "系统 / 数据库 / 分布式"],
+    },
+    {
+      label: "南京大学计算机科学与技术系",
+      modeHint: "strong_com",
+      directions: ["算法 / 理论计算机", "系统 / 数据库 / 分布式", "网络安全 / 隐私计算"],
+    },
+    {
+      label: "浙江大学计算机学院",
+      modeHint: "mixed",
+      directions: ["大模型应用 / 推荐系统", "智能软件工程 / Agent", "计算机视觉 / 具身智能"],
+    },
   ],
 
   conceptBank: {
