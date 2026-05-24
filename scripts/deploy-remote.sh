@@ -54,5 +54,17 @@ sudo systemctl enable --now yanjing-cs-baoyan
 sudo systemctl restart yanjing-cs-baoyan
 sudo nginx -t
 sudo systemctl reload nginx
-curl -I --max-time 10 http://127.0.0.1:4173/api/health
-curl -I --max-time 10 http://127.0.0.1
+
+wait_for_url() {
+  url="$1"
+  for _ in $(seq 1 20); do
+    if curl -fsS --max-time 5 "$url" >/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  curl -fsS --max-time 10 "$url" >/dev/null
+}
+
+wait_for_url http://127.0.0.1:4173/api/health
+wait_for_url http://127.0.0.1

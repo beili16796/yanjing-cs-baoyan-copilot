@@ -24,8 +24,11 @@
       report: null,
       engineStatus: "checking",
       engineMessage: "正在检测 LLM 后端",
+      engineModel: "",
+      engineOnline: false,
       isAnalyzing: false,
       analysisStage: "",
+      coverDismissed: false,
       startedAt: null,
       deadline: null,
       timerId: null,
@@ -38,9 +41,11 @@
       const raw = localStorage.getItem(storageKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
+      const hasExistingWork = Boolean(parsed.strategy) || (Array.isArray(parsed.messages) && parsed.messages.length > 0) || Boolean(parsed.report);
       return {
         ...createInitialState(),
         ...parsed,
+        coverDismissed: parsed.coverDismissed || hasExistingWork,
         timerId: null,
       };
     } catch {
@@ -77,12 +82,33 @@
       const response = await fetch("/api/health");
       const health = await response.json();
       state.engineStatus = health.hasKey ? "llm" : "fallback";
-      state.engineMessage = health.hasKey ? `${health.model} 已连接` : "未配置 API Key，使用本地兜底引擎";
+      state.engineOnline = Boolean(health.hasKey);
+      state.engineModel = health.model || "";
+      state.engineMessage = health.hasKey
+        ? `${health.model}${health.reasoningEffort ? ` · ${health.reasoningEffort}` : ""} 已连接`
+        : "未配置 API Key，使用本地兜底引擎";
     } catch {
       state.engineStatus = "static";
+      state.engineOnline = false;
       state.engineMessage = "静态模式，使用本地兜底引擎";
     }
     saveState();
+  }
+
+  function setLlmSuccess(message) {
+    state.engineStatus = "llm";
+    state.engineOnline = true;
+    state.engineMessage = message || `${state.engineModel || "LLM"} 已连接`;
+  }
+
+  function setRouteFallback(message) {
+    if (state.engineOnline || state.engineStatus === "llm") {
+      state.engineStatus = "llm";
+      state.engineMessage = `${state.engineModel || "LLM"} 已连接；本次使用本地兜底`;
+      return;
+    }
+    state.engineStatus = "fallback";
+    state.engineMessage = message || "未配置 API Key，使用本地兜底引擎";
   }
 
   function escapeHtml(value) {
@@ -386,12 +412,11 @@
       fallbackQuestion: fallback,
     });
     if (result.ok && result.data?.question) {
-      state.engineStatus = "llm";
-      state.engineMessage = `${result.model} 追问已生成`;
+      state.engineModel = result.model || state.engineModel;
+      setLlmSuccess(`${result.model || "LLM"} 追问已生成`);
       return result.data.question;
     }
-    state.engineStatus = "fallback";
-    state.engineMessage = result.message || "LLM 不可用，本轮使用本地追问规则";
+    setRouteFallback(result.message || "本轮使用本地追问规则");
     return fallback;
   }
 
@@ -474,12 +499,11 @@
     state.isAnalyzing = false;
     state.analysisStage = "";
     if (result.ok && result.data?.scores && result.data?.questionReviews) {
-      state.engineStatus = "llm";
-      state.engineMessage = `${result.model} 复盘已生成`;
+      state.engineModel = result.model || state.engineModel;
+      setLlmSuccess(`${result.model || "LLM"} 复盘已生成`);
       return mergeReport(local, result.data);
     }
-    state.engineStatus = "fallback";
-    state.engineMessage = result.message || "LLM 不可用，使用本地复盘规则";
+    setRouteFallback(result.message || "本次使用本地复盘规则");
     return local;
   }
 
@@ -584,8 +608,10 @@
       if (state.deadline && Date.now() >= state.deadline) {
         clearInterval(state.timerId);
         state.timerId = null;
-        state.report = generateReport();
-        setState({ view: "report" });
+        generateReportFromEngine().then((report) => {
+          state.report = report;
+          setState({ view: "report" });
+        });
       } else {
         renderTimer();
       }
@@ -614,7 +640,9 @@
       state.timerId = null;
     }
 
-    if (state.view === "strategy") {
+    if (!state.coverDismissed) {
+      app.innerHTML = renderCover();
+    } else if (state.view === "strategy") {
       app.innerHTML = renderStrategy();
     } else if (state.view === "interview") {
       app.innerHTML = renderInterview();
@@ -631,6 +659,38 @@
     }
 
     bindEvents();
+  }
+
+  function renderCover() {
+    return `
+      <main class="cover-screen" aria-label="研镜产品封面">
+        <section class="cover-hero">
+          <div class="cover-copy">
+            <p class="eyebrow">AI Interview Studio</p>
+            <h1>研镜</h1>
+            <p>把脱敏简历、目标导师方向和连续追问合成一轮更像真实复试的训练。</p>
+            <div class="cover-actions">
+              <button class="primary-action" data-action="enter-app">开始训练</button>
+              <button class="secondary-action" data-action="load-sample-and-enter">载入样例</button>
+            </div>
+          </div>
+          <div class="cover-board" aria-hidden="true">
+            <div class="cover-lens"><span></span></div>
+            <div class="cover-thread">
+              <i></i><i></i><i></i><i></i>
+            </div>
+            <div class="cover-panel floating">
+              <strong>LLM 追问</strong>
+              <span>baseline · ablation · limitation</span>
+            </div>
+            <div class="cover-panel floating second">
+              <strong>五维复盘</strong>
+              <span>基础 / 科研 / 表达 / 匹配 / 应变</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    `;
   }
 
   function renderHeader(active) {
@@ -653,7 +713,7 @@
           ${steps
             .map(
               ([key, label], index) => `
-                <button class="step ${active === key ? "active" : ""}" data-nav="${key}" ${canNavigate(key) ? "" : "disabled"}>
+                <button class="step ${active === key ? "active" : ""} ${hasStepData(key) ? "visited" : ""}" data-nav="${key}" ${canNavigate(key) ? "" : "disabled"}>
                   <span>${index + 1}</span>${label}
                 </button>
               `,
@@ -669,6 +729,11 @@
 
   function canNavigate(view) {
     if (view === "onboarding") return true;
+    return hasStepData(view);
+  }
+
+  function hasStepData(view) {
+    if (view === "onboarding") return true;
     if (view === "strategy") return Boolean(state.strategy);
     if (view === "interview") return state.messages.length > 0;
     if (view === "report") return Boolean(state.report);
@@ -679,8 +744,8 @@
     const config = state.config;
     return `
       ${renderHeader("onboarding")}
-      <main class="layout two-col">
-        <section class="panel input-panel">
+      <main class="layout two-col page-flow">
+        <section class="panel input-panel reveal" style="--delay: 0ms">
           <div class="panel-heading">
             <div>
               <p class="eyebrow">Step 1</p>
@@ -697,7 +762,7 @@
           <div class="lint-row" id="privacyLint"></div>
         </section>
 
-        <aside class="panel config-panel">
+        <aside class="panel config-panel reveal" style="--delay: 90ms">
           <p class="eyebrow">Step 2</p>
           <h2>目标面试配置</h2>
 
@@ -774,9 +839,9 @@
     const strategy = state.strategy;
     return `
       ${renderHeader("strategy")}
-      <main class="layout strategy-layout">
+      <main class="layout strategy-layout page-flow">
         ${state.isAnalyzing ? renderStageBanner() : ""}
-        <section class="panel hero-panel">
+        <section class="panel hero-panel reveal" style="--delay: 0ms">
           <p class="eyebrow">Strategy Brief</p>
           <h2>${escapeHtml(data.modes[state.config.mode].label)} · ${escapeHtml(state.config.mentorDirection || "未填写方向")}</h2>
           <p>${escapeHtml(strategy.summary)}</p>
@@ -790,31 +855,31 @@
           </div>
         </section>
 
-        <section class="panel mentor-panel">
+        <section class="panel mentor-panel reveal" style="--delay: 90ms">
           <p class="eyebrow">Mentor Fit</p>
           <h3>目标方向匹配判断</h3>
           <p>${escapeHtml(strategy.mentorFit || "建议结合目标导师方向补充一段更明确的申请动机。")}</p>
         </section>
 
-        <section class="grid three">
-          <article class="panel">
+        <section class="grid three reveal-group">
+          <article class="panel reveal" style="--delay: 140ms">
             <p class="eyebrow">Highlights</p>
             <h3>简历亮点</h3>
             ${renderList(strategy.highlights)}
           </article>
-          <article class="panel risk">
+          <article class="panel risk reveal" style="--delay: 220ms">
             <p class="eyebrow">Focus</p>
             <h3>重点准备建议</h3>
             ${renderList(strategy.preparationPoints || strategy.risks)}
           </article>
-          <article class="panel">
+          <article class="panel reveal" style="--delay: 300ms">
             <p class="eyebrow">Questions</p>
             <h3>预计开场问题</h3>
             ${renderList(strategy.openingQuestions)}
           </article>
         </section>
 
-        <section class="panel">
+        <section class="panel reveal" style="--delay: 380ms">
           <div class="panel-heading">
             <div>
               <p class="eyebrow">Focus Ratio</p>
@@ -846,8 +911,8 @@
   function renderInterview() {
     return `
       ${renderHeader("interview")}
-      <main class="interview-shell">
-        <section class="interview-meta">
+      <main class="interview-shell page-flow">
+        <section class="interview-meta reveal" style="--delay: 0ms">
           <div>
             <p class="eyebrow">Live Interview</p>
             <h2>${escapeHtml(data.modes[state.config.mode].label)}</h2>
@@ -859,12 +924,12 @@
           </div>
         </section>
 
-        <section class="chat-feed" aria-live="polite">
+        <section class="chat-feed reveal" style="--delay: 90ms" aria-live="polite">
           ${state.messages.map(renderMessage).join("")}
           ${state.isAnalyzing ? renderThinkingMessage() : ""}
         </section>
 
-        <form class="answer-box" data-form="answer">
+        <form class="answer-box reveal" style="--delay: 180ms" data-form="answer">
           <textarea id="answerInput" placeholder="输入你的回答。建议包含定义、机制、证据或边界条件。"></textarea>
           <div class="answer-actions">
             <button type="button" class="secondary-action" data-action="finish-interview">结束并生成复盘</button>
@@ -922,9 +987,9 @@
     const report = state.report || generateReport();
     return `
       ${renderHeader("report")}
-      <main class="layout report-layout">
+      <main class="layout report-layout page-flow">
         ${state.isAnalyzing ? renderStageBanner() : ""}
-        <section class="panel report-summary">
+        <section class="panel report-summary reveal" style="--delay: 0ms">
           <p class="eyebrow">Review Report</p>
           <h2>面试复盘报告</h2>
           <p>${escapeHtml(report.summary)}</p>
@@ -939,7 +1004,7 @@
           <small>生成时间：${escapeHtml(report.generatedAt)}</small>
         </section>
 
-        <section class="panel">
+        <section class="panel reveal" style="--delay: 100ms">
           <p class="eyebrow">Scores</p>
           <h3>五维评分</h3>
           ${renderRadar(report.scores)}
@@ -963,7 +1028,7 @@
           </div>
         </section>
 
-        <section class="panel">
+        <section class="panel reveal" style="--delay: 190ms">
           <p class="eyebrow">Question Review</p>
           <h3>逐题复盘</h3>
           <div class="review-list">
@@ -986,7 +1051,7 @@
           </div>
         </section>
 
-        <section class="panel">
+        <section class="panel reveal" style="--delay: 280ms">
           <p class="eyebrow">Next Round</p>
           <h3>下一轮训练计划</h3>
           ${renderList(report.nextPlan)}
@@ -1212,9 +1277,21 @@
       return;
     }
 
+    if (action === "enter-app") {
+      setState({ coverDismissed: true });
+      return;
+    }
+
+    if (action === "load-sample-and-enter") {
+      state.coverDismissed = true;
+      loadSample(state.sampleIndex || 0);
+      return;
+    }
+
     if (action === "reset-session") {
       localStorage.removeItem(storageKey);
       Object.assign(state, createInitialState());
+      state.coverDismissed = true;
       render();
       return;
     }
@@ -1275,12 +1352,11 @@
     state.analysisStage = "";
     if (result.ok && result.data) {
       state.strategy = mergeStrategy(local, result.data);
-      state.engineStatus = "llm";
-      state.engineMessage = `${result.model} 策略已生成`;
+      state.engineModel = result.model || state.engineModel;
+      setLlmSuccess(`${result.model || "LLM"} 策略已生成`);
     } else {
       state.strategy = local;
-      state.engineStatus = "fallback";
-      state.engineMessage = result.message || "LLM 不可用，使用本地策略规则";
+      setRouteFallback(result.message || "本次使用本地策略规则");
     }
     setState({ view: "strategy" });
   }
