@@ -1094,13 +1094,15 @@
   }
 
   function renderRadar(scores) {
-    const size = 280;
+    const size = 340;
     const center = size / 2;
-    const radius = 98;
+    const radius = 106;
     const axis = scores.slice(0, 5);
     const points = axis.map((score, index) => {
       const angle = -Math.PI / 2 + (index * Math.PI * 2) / axis.length;
+      const labelRadius = radius + 44;
       const value = Math.max(0, Math.min(100, Number(score.score))) / 100;
+      const labelX = center + Math.cos(angle) * labelRadius;
       return {
         label: score.label,
         score: score.score,
@@ -1108,8 +1110,9 @@
         y: center + Math.sin(angle) * radius * value,
         ax: center + Math.cos(angle) * radius,
         ay: center + Math.sin(angle) * radius,
-        lx: center + Math.cos(angle) * (radius + 34),
-        ly: center + Math.sin(angle) * (radius + 34),
+        lx: Math.max(12, Math.min(size - 12, labelX)),
+        ly: Math.max(18, Math.min(size - 18, center + Math.sin(angle) * labelRadius)),
+        anchor: labelX < center - 18 ? "start" : labelX > center + 18 ? "end" : "middle",
       };
     });
     const polygon = points.map((p) => `${p.x},${p.y}`).join(" ");
@@ -1135,7 +1138,7 @@
           ${points
             .map(
               (p) => `
-                <text x="${p.lx}" y="${p.ly}" text-anchor="middle" dominant-baseline="middle" class="radar-label">
+                <text x="${p.lx}" y="${p.ly}" text-anchor="${p.anchor}" dominant-baseline="middle" class="radar-label">
                   ${escapeHtml(p.label)}
                 </text>
               `,

@@ -1090,7 +1090,7 @@ pre {
 
 .radar-wrap {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: minmax(340px, 380px) minmax(0, 1fr);
   gap: 18px;
   align-items: center;
   margin-bottom: 18px;
@@ -1102,7 +1102,7 @@ pre {
 
 .radar-wrap svg {
   width: 100%;
-  max-width: 300px;
+  max-width: 380px;
   aspect-ratio: 1;
   filter: drop-shadow(0 16px 30px rgba(15, 118, 110, 0.08));
 }
@@ -1140,7 +1140,7 @@ pre {
 
 .radar-label {
   fill: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
 }
 
