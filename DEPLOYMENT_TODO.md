@@ -257,7 +257,7 @@ node server.js
 
 ## 当前限制
 
-- 当前版本为本地 Mock AI 引擎，不依赖真实 LLM API。
+- 当前版本已接入后端 LLM 代理，同时保留本地规则兜底；公网演示建议确认 `/api/health` 返回 `hasKey:true`。
 - 没有账号系统和数据库。
 - 没有 PDF 简历解析。
 - 没有语音输入或 TTS。

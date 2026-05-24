@@ -8,7 +8,8 @@ WorkingDirectory=/opt/yanjing-cs-baoyan
 Environment=PORT=4173
 Environment=YANJING_API_BASE_URL=https://ai.space.cx/v1
 Environment=YANJING_MODEL=gpt-5.4
-Environment=YANJING_REASONING_EFFORT=high
+Environment=YANJING_REASONING_EFFORT=medium
+Environment=YANJING_API_TIMEOUT_MS=30000
 EnvironmentFile=-/etc/yanjing-cs-baoyan.env
 ExecStart=/usr/bin/node /opt/yanjing-cs-baoyan/server.js
 Restart=always
