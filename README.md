@@ -43,8 +43,8 @@ http://localhost:4173
 ```bash
 YANJING_API_KEY=你的令牌
 YANJING_API_BASE_URL=https://ai.space.cx/v1
-YANJING_MODEL=gpt-5.5
-YANJING_REASONING_EFFORT=xhigh
+YANJING_MODEL=gpt-5.4
+YANJING_REASONING_EFFORT=high
 ```
 
 后端会优先调用 `/v1/responses`，并设置 `store: false`，失败时回退到兼容的 `/v1/chat/completions`。

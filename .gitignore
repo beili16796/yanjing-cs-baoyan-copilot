@@ -17,3 +17,5 @@ ssh_known_hosts
 yanjing-deploy.zip
 ai对话历史.txt
 2026-05-24_项目挑战说明_.pdf
+*.pdf
+*.zip

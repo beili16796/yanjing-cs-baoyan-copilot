@@ -19,7 +19,7 @@
   - `/home/reviewer/README_REVIEW.txt`
 - 已配置 LLM 代理参数：
   - Base URL：`https://ai.space.cx/v1`
-  - Model：`gpt-5.5`
+  - Model：`gpt-5.4`
   - Response storage：disabled
   - 当前未在服务器写入 API key，应用会自动使用本地兜底规则。
 

@@ -6,8 +6,8 @@ const path = require("path");
 const root = path.join(__dirname, "app");
 const port = Number(process.env.PORT || 4173);
 const apiBaseUrl = (process.env.YANJING_API_BASE_URL || "https://ai.space.cx/v1").replace(/\/$/, "");
-const apiModel = process.env.YANJING_MODEL || "gpt-5.5";
-const reasoningEffort = process.env.YANJING_REASONING_EFFORT || "xhigh";
+const apiModel = process.env.YANJING_MODEL || "gpt-5.4";
+const reasoningEffort = process.env.YANJING_REASONING_EFFORT || "high";
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
