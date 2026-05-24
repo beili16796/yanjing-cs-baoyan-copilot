@@ -8,7 +8,7 @@
 ## 已完成
 
 - 已将项目上传并解压到专用目录 `/opt/yanjing-cs-baoyan`。
-- 已使用服务器现有 Nginx 的默认 IP 站点托管 `/opt/yanjing-cs-baoyan/app`。
+- 已使用 systemd 启动 Node 服务，并通过服务器现有 Nginx 的默认 IP 站点反向代理。
 - 已保留原有域名代理配置，不影响 `csresearchdiscovery.site` 与 `api.csresearchdiscovery.site`。
 - 已创建低权限评审用户 `reviewer`。
 - 已将挑战 PDF 中的 2 个评审 SSH 公钥添加到 `/home/reviewer/.ssh/authorized_keys`。
@@ -59,7 +59,8 @@ curl -I http://127.0.0.1
 原计划使用 Docker + Nginx 容器占用 80 端口，但服务器上已有系统 Nginx 占用 80 端口，并且已有旧项目容器运行在 5173、8000 等端口。为了避免破坏原有服务，最终采用：
 
 - 系统 Nginx 继续监听 80。
-- 默认 IP 站点 `server_name _` 指向研镜静态目录。
+- Node 服务 `yanjing-cs-baoyan` 监听 `127.0.0.1:4173`。
+- 默认 IP 站点 `server_name _` 反向代理到 Node 服务。
 - 原有域名站点配置保持不变。
 
 当前 Nginx 默认站点核心配置：
@@ -70,11 +71,8 @@ server {
     listen [::]:80 default_server;
 
     server_name _;
-    root /opt/yanjing-cs-baoyan/app;
-    index index.html;
-
     location / {
-        try_files $uri /index.html;
+        proxy_pass http://127.0.0.1:4173;
     }
 }
 ```

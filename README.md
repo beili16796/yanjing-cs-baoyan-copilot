@@ -49,6 +49,12 @@ YANJING_REASONING_EFFORT=xhigh
 
 后端会优先调用 `/v1/responses`，并设置 `store: false`，失败时回退到兼容的 `/v1/chat/completions`。
 
+服务器部署时可将真实 key 写入 `/etc/yanjing-cs-baoyan.env`：
+
+```bash
+YANJING_API_KEY=你的令牌
+```
+
 ## 闭环测试
 
 ```bash

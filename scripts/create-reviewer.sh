@@ -33,7 +33,9 @@ sudo chmod 600 "/home/$REVIEW_USER/.ssh/authorized_keys"
   printf '  cat %s/DEPLOYED_INFO.txt\n' "$APP_DIR"
   printf '  ls -la %s\n' "$APP_DIR"
   printf '  curl -I http://127.0.0.1\n'
+  printf '  curl http://127.0.0.1/api/health\n'
   printf '  systemctl is-active nginx\n'
+  printf '  systemctl is-active yanjing-cs-baoyan\n'
 } | sudo tee "$APP_DIR/REVIEWER_README.txt" >/dev/null
 
 sudo chown ubuntu:ubuntu "$APP_DIR/REVIEWER_README.txt" 2>/dev/null || true
