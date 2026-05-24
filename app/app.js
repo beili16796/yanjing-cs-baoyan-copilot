@@ -1103,7 +1103,6 @@
       const labelRadius = radius + 44;
       const value = Math.max(0, Math.min(100, Number(score.score))) / 100;
       const labelX = center + Math.cos(angle) * labelRadius;
-      const labelY = center + Math.sin(angle) * labelRadius + (index === 0 ? 8 : index >= 3 ? -8 : 0);
       return {
         label: score.label,
         score: score.score,
@@ -1112,7 +1111,7 @@
         ax: center + Math.cos(angle) * radius,
         ay: center + Math.sin(angle) * radius,
         lx: Math.max(12, Math.min(size - 12, labelX)),
-        ly: Math.max(18, Math.min(size - 18, labelY)),
+        ly: Math.max(18, Math.min(size - 18, center + Math.sin(angle) * labelRadius)),
         anchor: labelX < center - 18 ? "start" : labelX > center + 18 ? "end" : "middle",
       };
     });
