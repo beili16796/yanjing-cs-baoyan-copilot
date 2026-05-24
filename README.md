@@ -36,6 +36,19 @@ http://localhost:4173
 
 如果只是本地查看，也可以直接用浏览器打开 `app/index.html`。
 
+## LLM 配置
+
+不配置 API key 时，应用会自动使用本地规则兜底，闭环仍可完整演示。要启用后端 LLM 代理，请设置：
+
+```bash
+YANJING_API_KEY=你的令牌
+YANJING_API_BASE_URL=https://ai.space.cx/v1
+YANJING_MODEL=gpt-5.5
+YANJING_REASONING_EFFORT=xhigh
+```
+
+后端会优先调用 `/v1/responses`，并设置 `store: false`，失败时回退到兼容的 `/v1/chat/completions`。
+
 ## 闭环测试
 
 ```bash

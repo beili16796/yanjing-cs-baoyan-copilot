@@ -22,6 +22,10 @@
       currentQuestion: "",
       turn: 0,
       report: null,
+      engineStatus: "checking",
+      engineMessage: "正在检测 LLM 后端",
+      isAnalyzing: false,
+      analysisStage: "",
       startedAt: null,
       deadline: null,
       timerId: null,
@@ -53,6 +57,32 @@
     Object.assign(state, next);
     saveState();
     render();
+  }
+
+  async function callBackend(route, payload) {
+    try {
+      const response = await fetch(`/api/${route}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return await response.json();
+    } catch (error) {
+      return { ok: false, error: "network_error", message: error.message };
+    }
+  }
+
+  async function checkEngine() {
+    try {
+      const response = await fetch("/api/health");
+      const health = await response.json();
+      state.engineStatus = health.hasKey ? "llm" : "fallback";
+      state.engineMessage = health.hasKey ? `${health.model} 已连接` : "未配置 API Key，使用本地兜底引擎";
+    } catch {
+      state.engineStatus = "static";
+      state.engineMessage = "静态模式，使用本地兜底引擎";
+    }
+    saveState();
   }
 
   function escapeHtml(value) {
@@ -163,6 +193,9 @@
       focusRatio: getFocusRatio(mode, signals),
       openingQuestions: unique(openingQuestions).slice(0, 5),
       summary: buildStrategySummary(config, signals),
+      mentorFit: buildMentorFit(config, signals),
+      source: "local",
+      sourceNote: "本地规则基于简历关键词、目标方向和面试模式生成，用于无 API Key 或网络失败时兜底。",
       signals,
     };
   }
@@ -207,6 +240,45 @@
       return `本轮建议按 ${modeLabel} 准备：面试官会在科研项目和基础课之间切换，重点观察真实性、反应速度和逻辑稳定性。`;
     }
     return `本轮建议按 ${modeLabel} 准备：围绕 ${config.mentorDirection || "目标导师方向"} 建立“问题价值、方法机制、实验证据、局限反思”的科研表达链。`;
+  }
+
+  function buildMentorFit(config, signals) {
+    if (signals.aiDirection >= 2 && hasAny(config.mentorDirection, ["机器学习", "多模态", "大模型", "NLP", "视觉", "AI"])) {
+      return "简历经历与目标 AI 方向有明显交集，导师面应突出研究问题、实验设计和长期兴趣的一致性。";
+    }
+    if (signals.foundation >= 4 && hasAny(config.mentorDirection, ["算法", "系统", "数据库", "网络安全"])) {
+      return "基础课程和项目经历能支撑该方向申请，应准备从课程概念过渡到项目实现细节。";
+    }
+    return "当前方向匹配需要靠表达补强：建议明确为什么选择该方向，以及已有经历如何迁移到目标课题组。";
+  }
+
+  function mergeStrategy(local, remote) {
+    if (!remote || typeof remote !== "object") return local;
+    return {
+      ...local,
+      summary: remote.summary || local.summary,
+      highlights: arrayOr(local.highlights, remote.highlights),
+      preparationPoints: arrayOr(local.preparationPoints, remote.preparationPoints),
+      risks: arrayOr(local.risks, remote.preparationPoints || remote.risks),
+      focusRatio: normalizeRatio(remote.focusRatio) || local.focusRatio,
+      openingQuestions: arrayOr(local.openingQuestions, remote.openingQuestions),
+      mentorFit: remote.mentorFit || local.mentorFit,
+      source: "llm",
+      sourceNote: remote.sourceNote || "由后端 LLM 结合脱敏简历、目标院校、导师方向和面试模式生成。",
+      signals: local.signals,
+    };
+  }
+
+  function arrayOr(fallback, value) {
+    return Array.isArray(value) && value.length ? value.filter(Boolean).slice(0, 6) : fallback;
+  }
+
+  function normalizeRatio(value) {
+    if (!Array.isArray(value)) return null;
+    const items = value
+      .map((item) => ({ label: String(item.label || "").trim(), value: Number(item.value) }))
+      .filter((item) => item.label && Number.isFinite(item.value) && item.value > 0);
+    return items.length ? items.slice(0, 5) : null;
   }
 
   function pickNextQuestion() {
@@ -263,34 +335,64 @@
     return null;
   }
 
-  function startInterview() {
-    const firstQuestion = pickNextQuestion();
+  async function startInterview() {
+    state.isAnalyzing = true;
+    state.analysisStage = "正在生成开场追问";
+    render();
+    const firstQuestion = await getNextQuestionFromEngine();
     const now = Date.now();
     state.messages = [{ role: "interviewer", content: firstQuestion, focusTag: inferFocus(firstQuestion) }];
     state.currentQuestion = firstQuestion;
     state.turn = 1;
     state.startedAt = now;
     state.deadline = now + state.config.durationMinutes * 60 * 1000;
+    state.isAnalyzing = false;
+    state.analysisStage = "";
     setState({ view: "interview" });
     startTimer();
   }
 
-  function submitAnswer(answer) {
+  async function submitAnswer(answer) {
     const trimmed = answer.trim();
     if (!trimmed) return;
     state.messages.push({ role: "student", content: trimmed });
 
     if (state.turn >= maxTurns) {
-      state.report = generateReport();
+      state.report = await generateReportFromEngine();
       setState({ view: "report" });
       return;
     }
 
-    const question = pickNextQuestion();
+    state.isAnalyzing = true;
+    state.analysisStage = "面试官正在根据上一轮回答追问";
+    render();
+    const question = await getNextQuestionFromEngine();
     state.messages.push({ role: "interviewer", content: question, focusTag: inferFocus(question) });
     state.currentQuestion = question;
     state.turn += 1;
+    state.isAnalyzing = false;
+    state.analysisStage = "";
     setState({ messages: state.messages, currentQuestion: question, turn: state.turn });
+  }
+
+  async function getNextQuestionFromEngine() {
+    const fallback = pickNextQuestion();
+    const result = await callBackend("interview", {
+      config: state.config,
+      strategy: state.strategy,
+      messages: state.messages,
+      currentQuestion: state.currentQuestion,
+      turn: state.turn,
+      fallbackQuestion: fallback,
+    });
+    if (result.ok && result.data?.question) {
+      state.engineStatus = "llm";
+      state.engineMessage = `${result.model} 追问已生成`;
+      return result.data.question;
+    }
+    state.engineStatus = "fallback";
+    state.engineMessage = result.message || "LLM 不可用，本轮使用本地追问规则";
+    return fallback;
   }
 
   function inferFocus(question) {
@@ -347,8 +449,59 @@
       scores,
       questionReviews,
       nextPlan: buildNextPlan(scores, questionReviews),
+      source: "local",
+      sourceNote: "评分由本地规则根据简历信号、回答长度、证据词、空泛词和追问轮次估算。",
       generatedAt: new Date().toLocaleString("zh-CN"),
     };
+  }
+
+  async function generateReportFromEngine() {
+    const local = generateReport();
+    state.isAnalyzing = true;
+    state.analysisStage = "复盘教练正在生成报告";
+    render();
+    const result = await callBackend("report", {
+      config: state.config,
+      strategy: state.strategy,
+      messages: state.messages,
+      localReport: local,
+    });
+    state.isAnalyzing = false;
+    state.analysisStage = "";
+    if (result.ok && result.data?.scores && result.data?.questionReviews) {
+      state.engineStatus = "llm";
+      state.engineMessage = `${result.model} 复盘已生成`;
+      return mergeReport(local, result.data);
+    }
+    state.engineStatus = "fallback";
+    state.engineMessage = result.message || "LLM 不可用，使用本地复盘规则";
+    return local;
+  }
+
+  function mergeReport(local, remote) {
+    return {
+      ...local,
+      summary: remote.summary || local.summary,
+      scores: normalizeScores(remote.scores) || local.scores,
+      questionReviews: Array.isArray(remote.questionReviews) && remote.questionReviews.length ? remote.questionReviews : local.questionReviews,
+      nextPlan: arrayOr(local.nextPlan, remote.nextPlan),
+      source: "llm",
+      sourceNote: remote.sourceNote || "由后端 LLM 基于完整问答记录生成，前端保留本地规则兜底。",
+      generatedAt: new Date().toLocaleString("zh-CN"),
+    };
+  }
+
+  function normalizeScores(scores) {
+    if (!Array.isArray(scores)) return null;
+    const normalized = scores
+      .map((score) => ({
+        label: String(score.label || "").trim(),
+        score: clampScore(Number(score.score)),
+        reason: String(score.reason || "").trim(),
+        evidence: Array.isArray(score.evidence) ? score.evidence.filter(Boolean).slice(0, 3) : [],
+      }))
+      .filter((score) => score.label && Number.isFinite(score.score));
+    return normalized.length ? normalized.slice(0, 5) : null;
   }
 
   function pairMessages(messages) {
@@ -502,6 +655,9 @@
             )
             .join("")}
         </nav>
+        <div class="engine-pill ${state.engineStatus}">
+          <span></span>${escapeHtml(state.engineMessage || "本地兜底引擎")}
+        </div>
       </header>
     `;
   }
@@ -618,10 +774,20 @@
           <p class="eyebrow">Strategy Brief</p>
           <h2>${escapeHtml(data.modes[state.config.mode].label)} · ${escapeHtml(state.config.mentorDirection || "未填写方向")}</h2>
           <p>${escapeHtml(strategy.summary)}</p>
+          <div class="source-note">
+            <strong>${strategy.source === "llm" ? "LLM 针对性分析" : "本地兜底分析"}</strong>
+            <span>${escapeHtml(strategy.sourceNote || "")}</span>
+          </div>
           <div class="action-row">
             <button class="primary-action" data-action="start-interview">进入模拟面试</button>
             <button class="secondary-action" data-action="back-onboarding">修改配置</button>
           </div>
+        </section>
+
+        <section class="panel mentor-panel">
+          <p class="eyebrow">Mentor Fit</p>
+          <h3>目标方向匹配判断</h3>
+          <p>${escapeHtml(strategy.mentorFit || "建议结合目标导师方向补充一段更明确的申请动机。")}</p>
         </section>
 
         <section class="grid three">
@@ -689,6 +855,7 @@
 
         <section class="chat-feed" aria-live="polite">
           ${state.messages.map(renderMessage).join("")}
+          ${state.isAnalyzing ? renderThinkingMessage() : ""}
         </section>
 
         <form class="answer-box" data-form="answer">
@@ -718,6 +885,21 @@
     `;
   }
 
+  function renderThinkingMessage() {
+    return `
+      <article class="message interviewer thinking">
+        <div class="avatar">析</div>
+        <div class="bubble">
+          <div class="message-head">
+            <strong>${escapeHtml(state.analysisStage || "正在分析")}</strong>
+            <span>${state.engineStatus === "llm" ? "LLM" : "Fallback"}</span>
+          </div>
+          <div class="typing-dots"><i></i><i></i><i></i></div>
+        </div>
+      </article>
+    `;
+  }
+
   function renderReport() {
     const report = state.report || generateReport();
     return `
@@ -727,6 +909,10 @@
           <p class="eyebrow">Review Report</p>
           <h2>面试复盘报告</h2>
           <p>${escapeHtml(report.summary)}</p>
+          <div class="source-note">
+            <strong>${report.source === "llm" ? "LLM 复盘" : "本地评分规则"}</strong>
+            <span>${escapeHtml(report.sourceNote || "")}</span>
+          </div>
           <div class="action-row">
             <button class="primary-action" data-action="restart-interview">再练一轮</button>
             <button class="secondary-action" data-action="export-report">导出 Markdown</button>
@@ -956,11 +1142,7 @@
         alert("请先粘贴脱敏简历，或点击“样例”载入虚构简历。");
         return;
       }
-      state.strategy = generateStrategy(state.config);
-      state.messages = [];
-      state.report = null;
-      state.turn = 0;
-      setState({ view: "strategy" });
+      generateStrategyFlow();
       return;
     }
 
@@ -975,8 +1157,10 @@
     }
 
     if (action === "finish-interview") {
-      state.report = generateReport();
-      setState({ view: "report" });
+      generateReportFromEngine().then((report) => {
+        state.report = report;
+        setState({ view: "report" });
+      });
       return;
     }
 
@@ -994,6 +1178,30 @@
     }
   }
 
+  async function generateStrategyFlow() {
+    const local = generateStrategy(state.config);
+    state.strategy = local;
+    state.messages = [];
+    state.report = null;
+    state.turn = 0;
+    state.isAnalyzing = true;
+    state.analysisStage = "策略教练正在分析简历与目标方向";
+    setState({ view: "strategy" });
+    const result = await callBackend("strategy", { config: state.config, localStrategy: local });
+    state.isAnalyzing = false;
+    state.analysisStage = "";
+    if (result.ok && result.data) {
+      state.strategy = mergeStrategy(local, result.data);
+      state.engineStatus = "llm";
+      state.engineMessage = `${result.model} 策略已生成`;
+    } else {
+      state.strategy = local;
+      state.engineStatus = "fallback";
+      state.engineMessage = result.message || "LLM 不可用，使用本地策略规则";
+    }
+    setState({ view: "strategy" });
+  }
+
   window.YANJING_TEST_API = {
     createInitialState,
     generateStrategy,
@@ -1003,5 +1211,5 @@
     pickNextQuestion,
   };
 
-  render();
+  checkEngine().finally(render);
 })();

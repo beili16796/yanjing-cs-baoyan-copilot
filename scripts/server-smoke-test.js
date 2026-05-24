@@ -23,6 +23,12 @@ async function main() {
     throw new Error(`Unexpected app.js response: ${appJs.status}`);
   }
 
+  const health = await fetch(`${baseUrl}/api/health`);
+  const healthJson = await health.json();
+  if (health.status !== 200 || !healthJson.ok || healthJson.model !== "gpt-5.5") {
+    throw new Error(`Unexpected api health response: ${health.status}`);
+  }
+
   console.log(`Server smoke test passed: ${baseUrl}`);
 }
 
